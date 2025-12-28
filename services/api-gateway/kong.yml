@@ -1,0 +1,251 @@
+_format_version: "3.0"
+_transform: true
+
+# ==========================================
+# Services
+# ==========================================
+
+services:
+  # User Service
+  - name: user-service
+    url: http://user-service:8000
+    routes:
+      - name: auth-routes
+        paths:
+          - /api/auth
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+      - name: user-routes
+        paths:
+          - /api/users
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+
+  # Learning Service
+  - name: learning-service
+    url: http://learning-service:8000
+    routes:
+      - name: learning-routes
+        paths:
+          - /api/learning
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+
+  # Market Data Service
+  - name: market-data-service
+    url: http://market-data-service:8000
+    routes:
+      - name: market-routes
+        paths:
+          - /api/market
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - OPTIONS
+
+  # Research Service
+  - name: research-service
+    url: http://research-service:8000
+    routes:
+      - name: screener-routes
+        paths:
+          - /api/screener
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - OPTIONS
+      - name: ticker-routes
+        paths:
+          - /api/ticker
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+      - name: mindmap-routes
+        paths:
+          - /api/mindmap
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - OPTIONS
+
+  # Thesis Service
+  - name: thesis-service
+    url: http://thesis-service:8000
+    routes:
+      - name: thesis-routes
+        paths:
+          - /api/thesis
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+
+  # Trading Service
+  - name: trading-service
+    url: http://trading-service:8000
+    routes:
+      - name: simulator-routes
+        paths:
+          - /api/simulator
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+      - name: trade-routes
+        paths:
+          - /api/trade
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+
+  # Backtest Service
+  - name: backtest-service
+    url: http://backtest-service:8000
+    routes:
+      - name: backtest-routes
+        paths:
+          - /api/backtest
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - OPTIONS
+      - name: forecast-routes
+        paths:
+          - /api/forecast
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - OPTIONS
+
+# ==========================================
+# Global Plugins
+# ==========================================
+
+plugins:
+  # CORS Configuration
+  - name: cors
+    config:
+      origins:
+        - http://localhost:3000
+        - http://127.0.0.1:3000
+        - https://stockmarket-nobrain.com
+        - https://*.stockmarket-nobrain.com
+      methods:
+        - GET
+        - POST
+        - PUT
+        - DELETE
+        - PATCH
+        - OPTIONS
+      headers:
+        - Accept
+        - Accept-Version
+        - Authorization
+        - Content-Length
+        - Content-Type
+        - X-Requested-With
+        - X-Request-ID
+        - X-Trace-ID
+      exposed_headers:
+        - X-Request-ID
+        - X-Trace-ID
+      credentials: true
+      max_age: 3600
+      preflight_continue: false
+
+  # Rate Limiting
+  - name: rate-limiting
+    config:
+      minute: 100
+      hour: 5000
+      policy: local
+      fault_tolerant: true
+      hide_client_headers: false
+
+  # Request Size Limiting
+  - name: request-size-limiting
+    config:
+      allowed_payload_size: 10
+      size_unit: megabytes
+
+  # Response Transformer (add headers)
+  - name: response-transformer
+    config:
+      add:
+        headers:
+          - X-Powered-By:StockMarket-No-Brain
+
+  # Request ID
+  - name: correlation-id
+    config:
+      header_name: X-Request-ID
+      generator: uuid
+      echo_downstream: true
+
+  # Prometheus metrics
+  - name: prometheus
+    config:
+      per_consumer: false
+      status_code_metrics: true
+      latency_metrics: true
+      bandwidth_metrics: true
+      upstream_health_metrics: true
+
+# ==========================================
+# Consumers (for API key auth - future use)
+# ==========================================
+
+consumers:
+  - username: frontend-app
+    custom_id: frontend-app-001
+
+# ==========================================
+# Upstreams (for load balancing - future use)
+# ==========================================
+
+upstreams:
+  - name: user-service-upstream
+    targets:
+      - target: user-service:8000
+        weight: 100
+    healthchecks:
+      active:
+        healthy:
+          interval: 5
+          successes: 2
+        unhealthy:
+          interval: 5
+          http_failures: 3
+        http_path: /health
+        timeout: 5

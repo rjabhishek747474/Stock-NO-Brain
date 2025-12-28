@@ -1,0 +1,154 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+.venv/
+venv/
+ENV/
+env/
+
+# pytest
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Build
+dist/
+build/
+*.local
+
+# ============ SECURITY - SENSITIVE DATA ============
+# Environment files (may contain secrets)
+.env
+.env.*
+.env.local
+.env.*.local
+*.env
+!.env.example
+
+# API Keys and Secrets
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+secrets/
+credentials/
+api_keys.json
+service_account*.json
+
+# Database files (may contain user data)
+*.db
+*.sqlite
+*.sqlite3
+*.sql
+!schema.sql
+!migrations/*.sql
+
+# JWT and Auth secrets
+jwt_secret*
+auth_secret*
+private_key*
+public_key*
+
+# AWS/Cloud credentials
+.aws/
+.gcloud/
+.azure/
+
+# Configuration files with secrets
+config.prod.json
+config.production.json
+settings.prod.py
+settings.production.py
+
+# Logs (may contain sensitive info)
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Docker
+*.pid
+docker-compose.override.yml
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform.lock.hcl
+crash.log
+
+# Coverage
+coverage/
+*.lcov
+
+# Temporary
+tmp/
+temp/
+*.tmp
+*.bak
+*.backup
+
+# Redis dump
+dump.rdb
+
+# Session files
+sessions/
+*.session
+
+# User uploads (if any)
+uploads/
+media/
+
+# Package lock files (optional - uncomment if needed)
+# package-lock.json
+# yarn.lock
+
+# Gemini/AI artifacts (internal)
+.gemini/
+

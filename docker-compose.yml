@@ -1,0 +1,362 @@
+version: '3.8'
+
+services:
+  # ==========================================
+  # Databases
+  # ==========================================
+  
+  postgres:
+    image: postgres:15-alpine
+    container_name: stockmarket-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-dbs.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - stockmarket-network
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg15
+    container_name: stockmarket-timescaledb
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: market_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - timescale_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - stockmarket-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: stockmarket-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - stockmarket-network
+
+  # ==========================================
+  # Kong API Gateway
+  # ==========================================
+  
+  kong:
+    image: kong:3.4
+    container_name: stockmarket-kong
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+    ports:
+      - "8000:8000"   # Proxy
+      - "8001:8001"   # Admin API
+    volumes:
+      - ./services/api-gateway/kong.yml:/kong/kong.yml:ro
+    depends_on:
+      user-service:
+        condition: service_healthy
+      learning-service:
+        condition: service_healthy
+      market-data-service:
+        condition: service_healthy
+      research-service:
+        condition: service_healthy
+      thesis-service:
+        condition: service_healthy
+      trading-service:
+        condition: service_healthy
+      backtest-service:
+        condition: service_healthy
+    networks:
+      - stockmarket-network
+
+  # ==========================================
+  # Microservices
+  # ==========================================
+  
+  user-service:
+    build:
+      context: ./services/user-service
+      dockerfile: Dockerfile
+    container_name: stockmarket-user-service
+    environment:
+      - APP_NAME=user-service
+      - DEBUG=true
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/user_db
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET_KEY=dev-secret-key-change-in-production
+      - JWT_ALGORITHM=HS256
+      - ACCESS_TOKEN_EXPIRE_MINUTES=30
+      - REFRESH_TOKEN_EXPIRE_DAYS=7
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+    ports:
+      - "8010:8000"
+    volumes:
+      - ./services/user-service/app:/app/app
+      - ./shared/python:/app/shared
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - stockmarket-network
+
+  learning-service:
+    build:
+      context: ./services/learning-service
+      dockerfile: Dockerfile
+    container_name: stockmarket-learning-service
+    environment:
+      - APP_NAME=learning-service
+      - DEBUG=true
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/learning_db
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET_KEY=dev-secret-key-change-in-production
+    ports:
+      - "8020:8000"
+    volumes:
+      - ./services/learning-service/app:/app/app
+      - ./shared/python:/app/shared
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - stockmarket-network
+
+  market-data-service:
+    build:
+      context: ./services/market-data-service
+      dockerfile: Dockerfile
+    container_name: stockmarket-market-data-service
+    environment:
+      - APP_NAME=market-data-service
+      - DEBUG=true
+      - DATABASE_URL=postgresql://postgres:postgres@timescaledb:5432/market_db
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET_KEY=dev-secret-key-change-in-production
+    ports:
+      - "8030:8000"
+    volumes:
+      - ./services/market-data-service/app:/app/app
+      - ./shared/python:/app/shared
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - stockmarket-network
+
+  research-service:
+    build:
+      context: ./services/research-service
+      dockerfile: Dockerfile
+    container_name: stockmarket-research-service
+    environment:
+      - APP_NAME=research-service
+      - DEBUG=true
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/research_db
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET_KEY=dev-secret-key-change-in-production
+      - MARKET_SERVICE_URL=http://market-data-service:8000
+    ports:
+      - "8040:8000"
+    volumes:
+      - ./services/research-service/app:/app/app
+      - ./shared/python:/app/shared
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      market-data-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - stockmarket-network
+
+  thesis-service:
+    build:
+      context: ./services/thesis-service
+      dockerfile: Dockerfile
+    container_name: stockmarket-thesis-service
+    environment:
+      - APP_NAME=thesis-service
+      - DEBUG=true
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/thesis_db
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET_KEY=dev-secret-key-change-in-production
+    ports:
+      - "8050:8000"
+    volumes:
+      - ./services/thesis-service/app:/app/app
+      - ./shared/python:/app/shared
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - stockmarket-network
+
+  trading-service:
+    build:
+      context: ./services/trading-service
+      dockerfile: Dockerfile
+    container_name: stockmarket-trading-service
+    environment:
+      - APP_NAME=trading-service
+      - DEBUG=true
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/trading_db
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET_KEY=dev-secret-key-change-in-production
+      - MARKET_SERVICE_URL=http://market-data-service:8000
+    ports:
+      - "8060:8000"
+    volumes:
+      - ./services/trading-service/app:/app/app
+      - ./shared/python:/app/shared
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      market-data-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - stockmarket-network
+
+  backtest-service:
+    build:
+      context: ./services/backtest-service
+      dockerfile: Dockerfile
+    container_name: stockmarket-backtest-service
+    environment:
+      - APP_NAME=backtest-service
+      - DEBUG=true
+      - DATABASE_URL=postgresql://postgres:postgres@timescaledb:5432/market_db
+      - REDIS_URL=redis://redis:6379
+      - JWT_SECRET_KEY=dev-secret-key-change-in-production
+    ports:
+      - "8070:8000"
+    volumes:
+      - ./services/backtest-service/app:/app/app
+      - ./shared/python:/app/shared
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - stockmarket-network
+
+  # ==========================================
+  # Frontend
+  # ==========================================
+  
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: stockmarket-frontend
+    environment:
+      - VITE_API_URL=http://localhost:8000
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+    depends_on:
+      - kong
+    networks:
+      - stockmarket-network
+
+# ==========================================
+# Volumes
+# ==========================================
+
+volumes:
+  postgres_data:
+  timescale_data:
+  redis_data:
+
+# ==========================================
+# Networks
+# ==========================================
+
+networks:
+  stockmarket-network:
+    driver: bridge

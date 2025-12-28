@@ -1,0 +1,26 @@
+# Core
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+
+# Database
+sqlalchemy>=2.0.0
+asyncpg>=0.29.0
+
+# Redis
+redis>=5.0.0
+
+# Auth
+PyJWT>=2.8.0
+
+# HTTP
+httpx>=0.25.0
+
+# Backtesting
+pandas>=2.1.0
+numpy>=1.26.0
+backtesting>=0.3.3
+
+# Utilities
+python-dotenv>=1.0.0
